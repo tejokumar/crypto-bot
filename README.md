@@ -13,6 +13,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - **Market regime detection** — classifies market as VOLATILE, TRENDING, or RANGING and adapts risk parameters
 - **RL position sizing** — Q-learning agent that learns optimal position sizes from trade outcomes
 - **Telegram notifications** — alerts on trade open/close, errors, and circuit breaker trips
+- **GitHub Actions automation** — runs every 15 minutes for free, zero infrastructure cost
 - **Terminal dashboard** — shows current price, signals, open position, circuit breaker status, and recent trades
 
 ## Project Structure
@@ -40,6 +41,8 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 │   └── rl_sizer.py        Q-learning RL agent for dynamic position sizing
 ├── notifications/
 │   └── telegram.py     Telegram alerts on trades, errors, circuit breaker
+├── .github/workflows/
+│   └── trading-bot.yml GitHub Actions workflow (every 15 min)
 └── logs/               Trade and signal logs
 ```
 
@@ -76,6 +79,18 @@ python bot.py                 # 1h loop
 python bot.py --live --once   # single run
 python bot.py --live          # 1h loop
 ```
+
+### GitHub Actions (automated)
+
+The bot can run automatically via GitHub Actions every 15 minutes at zero cost. To enable:
+
+1. Add your secrets in GitHub: Settings > Secrets > Actions
+   - `KRAKEN_API_KEY`, `KRAKEN_API_SECRET`
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+   - `CRYPTOCOMPARE_API_KEY`
+2. The workflow at `.github/workflows/trading-bot.yml` runs automatically
+3. RL state and trade logs persist across runs via GitHub Actions cache
+4. To switch to live mode, change `MODE: paper` to `MODE: live` in the workflow
 
 ## Signal Stack
 

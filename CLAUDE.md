@@ -19,6 +19,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - pandas, numpy — Data manipulation
 - python-telegram-bot — Notifications
 - Schedule or APScheduler — Run loop
+- GitHub Actions — Zero-cost cloud automation (every 15 min)
 
 ## Trading Rules (Non-Negotiable)
 - Max position size: $20 per trade (regime-adjusted)

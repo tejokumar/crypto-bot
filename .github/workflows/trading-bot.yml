@@ -1,0 +1,64 @@
+name: Crypto Trading Bot
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'  # Every 15 minutes
+  workflow_dispatch:          # Manual trigger
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Load RL State
+        uses: actions/cache@v4
+        with:
+          path: rl_state.json
+          key: rl-state-${{ github.run_number }}
+          restore-keys: |
+            rl-state-
+
+      - name: Load Trade Log
+        uses: actions/cache@v4
+        with:
+          path: logs/trades.csv
+          key: trades-log-${{ github.run_number }}
+          restore-keys: |
+            trades-log-
+
+      - name: Execute Bot
+        env:
+          KRAKEN_API_KEY: ${{ secrets.KRAKEN_API_KEY }}
+          KRAKEN_API_SECRET: ${{ secrets.KRAKEN_API_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
+          MODE: paper
+        run: python bot.py --once
+
+      - name: Save RL State
+        uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: rl_state.json
+          key: rl-state-${{ github.run_number }}
+
+      - name: Save Trade Log
+        uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: logs/trades.csv
+          key: trades-log-${{ github.run_number }}
