@@ -15,7 +15,7 @@ WEIGHTS = {
 CONSENSUS_THRESHOLD = 0.60
 
 
-def ensemble_signal(df):
+def ensemble_signal(df, symbol="BTC/USD"):
     """Multi-strategy ensemble with weighted confidence voting.
 
     Four strategies vote independently with confidence scores.
@@ -24,6 +24,7 @@ def ensemble_signal(df):
 
     Args:
         df: DataFrame with columns: open, high, low, close, volume
+        symbol: trading pair for sentiment lookup (e.g. "BTC/USD")
 
     Returns:
         (signal, consensus, details) where:
@@ -44,7 +45,9 @@ def ensemble_signal(df):
     }
 
     # Sentiment layer (confirmatory filter)
-    sentiment_score, article_count = fetch_news_sentiment("BTC")
+    # Extract base symbol (e.g. "BTC" from "BTC/USD")
+    base_symbol = symbol.split("/")[0]
+    sentiment_score, article_count = fetch_news_sentiment(base_symbol)
     details["sentiment"] = {
         "score": sentiment_score,
         "articles": article_count,

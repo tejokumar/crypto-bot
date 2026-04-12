@@ -16,7 +16,7 @@ from risk.rl_sizer import RLPositionSizer
 load_dotenv()
 
 TRADES_CSV = os.path.join(os.path.dirname(__file__), "..", "logs", "trades.csv")
-CSV_HEADERS = ["timestamp", "action", "signal", "price", "size", "stop_loss", "pnl", "balance"]
+CSV_HEADERS = ["timestamp", "action", "symbol", "signal", "price", "size", "stop_loss", "pnl", "balance"]
 
 
 class LiveTrader:
@@ -33,8 +33,8 @@ class LiveTrader:
             "enableRateLimit": True,
         })
 
-        self.position = None
-        self.trailing_stop = None
+        self.positions = {}
+        self.trailing_stops = {}
         self.regime = "RANGING"
         self.circuit_breaker = CircuitBreaker()
         self.notifier = TelegramNotifier()
@@ -55,31 +55,23 @@ class LiveTrader:
                 writer = csv.writer(f)
                 writer.writerow(CSV_HEADERS)
 
-    def _log_trade(self, action, signal, price, size, stop_loss, pnl):
+    def _log_trade(self, action, symbol, signal, price, size, stop_loss, pnl):
         with open(TRADES_CSV, "a", newline="") as f:
             writer = csv.writer(f)
             writer.writerow([
                 datetime.now(timezone.utc).isoformat(),
                 action,
+                symbol,
                 signal,
                 f"{price:.2f}",
-                f"{size:.6f}",
+                f"{size:.8f}",
                 f"{stop_loss:.2f}" if stop_loss else "",
                 f"{pnl:.2f}" if pnl else "",
                 f"{self.balance:.2f}",
             ])
 
-    def execute(self, signal, current_price, df=None, consensus=0.0):
-        """Process a signal at the current price with real Kraken orders.
-
-        Args:
-            signal: "BUY" or "HOLD"
-            current_price: latest BTC price
-            df: OHLCV DataFrame for regime detection (optional)
-            consensus: ensemble consensus score for RL sizing
-
-        Returns a description of the action taken.
-        """
+    def execute(self, symbol, signal, current_price, df=None, consensus=0.0):
+        """Process a signal for a specific symbol with real Kraken orders."""
         self.balance = self._fetch_balance()
         if self.balance > self.peak_balance:
             self.peak_balance = self.balance
@@ -92,17 +84,17 @@ class LiveTrader:
             self.notifier.notify_circuit_breaker(self.balance, self.circuit_breaker.threshold)
             return self.circuit_breaker.status(self.balance)
 
-        # Check trailing stop on existing position
-        if self.position and self.trailing_stop:
-            if self.trailing_stop.update(current_price):
-                return self._close_position(current_price, reason="TRAILING_STOP", df=df, consensus=consensus)
+        # Check trailing stop
+        if symbol in self.positions and symbol in self.trailing_stops:
+            if self.trailing_stops[symbol].update(current_price):
+                return self._close_position(symbol, current_price, reason="TRAILING_STOP", df=df, consensus=consensus)
 
-        # Check hard stop loss on existing position
-        if self.position and is_stop_triggered(current_price, self.position["stop_loss"]):
-            return self._close_position(current_price, reason="STOP_LOSS", df=df, consensus=consensus)
+        # Check hard stop loss
+        if symbol in self.positions and is_stop_triggered(current_price, self.positions[symbol]["stop_loss"]):
+            return self._close_position(symbol, current_price, reason="STOP_LOSS", df=df, consensus=consensus)
 
-        # Open new position if signal is BUY and no open position
-        if signal == "BUY" and self.position is None:
+        # Open new position
+        if signal == "BUY" and symbol not in self.positions:
             rl_mult = 1.0
             if df is not None:
                 rl_mult = self.rl_sizer.get_size_multiplier(
@@ -110,67 +102,70 @@ class LiveTrader:
                 )
             combined_mult = regime_params["position_size_mult"] * rl_mult
 
-            size_usd, size_btc = calculate_position(
+            size_usd, size_asset = calculate_position(
                 self.balance, current_price,
-                has_open_position=False,
+                open_position_count=len(self.positions),
                 size_mult=combined_mult,
             )
-            if size_btc > 0:
+            if size_asset > 0:
                 return self._open_position(
-                    current_price, signal, size_usd, size_btc,
+                    symbol, current_price, signal, size_usd, size_asset,
                     regime_params["stop_loss_pct"],
                 )
 
-        if self.position:
-            trail_status = self.trailing_stop.status() if self.trailing_stop else "N/A"
+        if symbol in self.positions:
+            pos = self.positions[symbol]
+            trail = self.trailing_stops.get(symbol)
+            trail_status = trail.status() if trail else "N/A"
             return (
-                f"HOLDING @ ${self.position['entry_price']:.2f} "
-                f"(stop: ${self.position['stop_loss']:.2f}, trail: {trail_status})"
+                f"HOLDING {symbol} @ ${pos['entry_price']:.2f} "
+                f"(stop: ${pos['stop_loss']:.2f}, trail: {trail_status})"
             )
 
-        return "NO SIGNAL — waiting"
+        return "NO SIGNAL"
 
-    def _open_position(self, price, signal, size_usd, size_btc, stop_loss_pct):
-        order = self.exchange.create_market_buy_order("BTC/USD", size_btc)
+    def _open_position(self, symbol, price, signal, size_usd, size_asset, stop_loss_pct):
+        order = self.exchange.create_market_buy_order(symbol, size_asset)
         filled_price = order.get("average", price)
-        filled_amount = order.get("filled", size_btc)
+        filled_amount = order.get("filled", size_asset)
 
         stop_loss = calculate_stop_loss(filled_price, stop_loss_pct)
 
-        self.position = {
+        self.positions[symbol] = {
             "entry_price": filled_price,
             "size_usd": size_usd,
-            "size_btc": filled_amount,
+            "size_asset": filled_amount,
             "stop_loss": stop_loss,
             "order_id": order.get("id"),
         }
-        self.trailing_stop = TrailingStop(filled_price)
+        self.trailing_stops[symbol] = TrailingStop(filled_price)
 
         self.balance = self._fetch_balance()
-        self._log_trade("BUY", signal, filled_price, filled_amount, stop_loss, 0)
+        self._log_trade("BUY", symbol, signal, filled_price, filled_amount, stop_loss, 0)
         self.notifier.notify_trade_opened("BUY", filled_amount, filled_price, stop_loss, self.regime)
-        return f"LIVE BOUGHT {filled_amount:.6f} BTC @ ${filled_price:.2f} (stop: ${stop_loss:.2f})"
+        return f"LIVE BOUGHT {filled_amount:.8f} {symbol} @ ${filled_price:.2f} (stop: ${stop_loss:.2f})"
 
-    def _close_position(self, price, reason="MANUAL", df=None, consensus=0.0):
-        size_btc = self.position["size_btc"]
+    def _close_position(self, symbol, price, reason="MANUAL", df=None, consensus=0.0):
+        pos = self.positions[symbol]
+        size_asset = pos["size_asset"]
 
-        order = self.exchange.create_market_sell_order("BTC/USD", size_btc)
+        order = self.exchange.create_market_sell_order(symbol, size_asset)
         filled_price = order.get("average", price)
 
-        entry = self.position["entry_price"]
-        pnl = (filled_price - entry) * size_btc
+        entry = pos["entry_price"]
+        pnl = (filled_price - entry) * size_asset
         pnl_pct = (filled_price - entry) / entry * 100
         self.balance = self._fetch_balance()
 
-        self._log_trade("SELL", reason, filled_price, size_btc, 0, pnl)
+        self._log_trade("SELL", symbol, reason, filled_price, size_asset, 0, pnl)
         self.notifier.notify_trade_closed(reason, filled_price, pnl, self.balance)
 
         if df is not None:
             self.rl_sizer.update(pnl_pct, df, consensus, self.balance, self.peak_balance)
 
-        self.position = None
-        self.trailing_stop = None
-        return f"LIVE SOLD @ ${filled_price:.2f} ({reason}) — PnL: ${pnl:.2f} — Balance: ${self.balance:.2f}"
+        del self.positions[symbol]
+        self.trailing_stops.pop(symbol, None)
+        return f"LIVE SOLD {symbol} @ ${filled_price:.2f} ({reason}) — PnL: ${pnl:.2f} — Balance: ${self.balance:.2f}"
 
     def get_last_trades(self, n=3):
         """Return the last n trades from the CSV."""

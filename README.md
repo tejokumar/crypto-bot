@@ -1,8 +1,8 @@
 # Crypto Trading Bot
 
-A Kraken-based BTC/USD trading bot built for learning and experimentation. Uses a multi-strategy ensemble voting system with four independent signals — only trades when the weighted consensus exceeds 60%.
+A Kraken-based crypto trading bot built for learning and experimentation. Trades BTC/USD, ETH/USD, and SOL/USD using a multi-strategy ensemble voting system with four independent signals — only trades when the weighted consensus exceeds 60%.
 
-Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
+Starting capital: $100. Max 3 open positions. Timeframe: 1h candles.
 
 ## Features
 
@@ -112,7 +112,7 @@ Sentiment is confirmatory, not predictive. The bot fetches recent crypto news fr
 - Max position size: $20 per trade (adjusted by market regime)
 - Hard stop loss: 3% on every trade (regime-adjusted: tighter in ranging, wider in volatile)
 - Trailing stop: activates after 3% profit, closes on 2.5% drawdown from peak
-- Max 1 open position at a time
+- Max 3 open positions at a time (one per symbol: BTC, ETH, SOL)
 - Circuit breaker: halts trading if account drops below $85
 - API key must have NO withdrawal permissions
 
