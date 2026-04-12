@@ -2,6 +2,7 @@ from signals.swing import detect_swing_low
 from signals.bollinger import bollinger_signal
 from signals.momentum import momentum_signal
 from signals.trend import trend_signal
+from signals.sentiment import fetch_news_sentiment, sentiment_confirms
 
 # Strategy weights as defined in the article
 WEIGHTS = {
@@ -42,13 +43,24 @@ def ensemble_signal(df):
         "trend": {"signal": trend_sig, "confidence": trend_conf},
     }
 
+    # Sentiment layer (confirmatory filter)
+    sentiment_score, article_count = fetch_news_sentiment("BTC")
+    details["sentiment"] = {
+        "score": sentiment_score,
+        "articles": article_count,
+        "confirms": sentiment_confirms(sentiment_score),
+    }
+
     # Calculate weighted buy score
     buy_score = 0.0
     for name, result in details.items():
+        if name == "sentiment":
+            continue
         if result["signal"] == "BUY":
             buy_score += result["confidence"] * WEIGHTS[name]
 
-    if buy_score >= CONSENSUS_THRESHOLD:
+    # Sentiment veto: strong negative sentiment blocks the trade
+    if buy_score >= CONSENSUS_THRESHOLD and details["sentiment"]["confirms"]:
         return "BUY", buy_score, details
 
     return "HOLD", buy_score, details
