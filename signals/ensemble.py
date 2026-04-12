@@ -1,19 +1,54 @@
 from signals.swing import detect_swing_low
 from signals.bollinger import bollinger_signal
+from signals.momentum import momentum_signal
+from signals.trend import trend_signal
+
+# Strategy weights as defined in the article
+WEIGHTS = {
+    "swing": 0.30,
+    "mean_reversion": 0.25,
+    "momentum": 0.25,
+    "trend": 0.20,
+}
+
+CONSENSUS_THRESHOLD = 0.60
 
 
 def ensemble_signal(df):
-    """Ensemble vote — only returns BUY if both signals agree.
+    """Multi-strategy ensemble with weighted confidence voting.
+
+    Four strategies vote independently with confidence scores.
+    Weighted scores are aggregated — a BUY is only issued if
+    the weighted consensus exceeds 60%.
 
     Args:
         df: DataFrame with columns: open, high, low, close, volume
 
     Returns:
-        "BUY" if both swing detector and Bollinger agree, else "HOLD"
+        (signal, consensus, details) where:
+        - signal: "BUY" or "HOLD"
+        - consensus: weighted confidence score (0.0 - 1.0)
+        - details: dict of individual strategy results
     """
-    swing = detect_swing_low(df)
-    bollinger = bollinger_signal(df)
+    swing_sig, swing_conf = detect_swing_low(df)
+    bollinger_sig, bollinger_conf = bollinger_signal(df)
+    momentum_sig, momentum_conf = momentum_signal(df)
+    trend_sig, trend_conf = trend_signal(df)
 
-    if swing == "BUY" and bollinger == "BUY":
-        return "BUY"
-    return "HOLD"
+    details = {
+        "swing": {"signal": swing_sig, "confidence": swing_conf},
+        "mean_reversion": {"signal": bollinger_sig, "confidence": bollinger_conf},
+        "momentum": {"signal": momentum_sig, "confidence": momentum_conf},
+        "trend": {"signal": trend_sig, "confidence": trend_conf},
+    }
+
+    # Calculate weighted buy score
+    buy_score = 0.0
+    for name, result in details.items():
+        if result["signal"] == "BUY":
+            buy_score += result["confidence"] * WEIGHTS[name]
+
+    if buy_score >= CONSENSUS_THRESHOLD:
+        return "BUY", buy_score, details
+
+    return "HOLD", buy_score, details

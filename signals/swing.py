@@ -8,6 +8,9 @@ def detect_swing_low(df, lookback=5, vol_period=20, vol_threshold=1.2):
     in a window of `lookback` candles on each side, AND volume is
     above `vol_threshold` times the `vol_period`-period average.
 
+    Confidence is based on volume ratio and price position relative
+    to recent range.
+
     Args:
         df: DataFrame with columns: open, high, low, close, volume
         lookback: number of candles on each side for local minimum
@@ -15,10 +18,10 @@ def detect_swing_low(df, lookback=5, vol_period=20, vol_threshold=1.2):
         vol_threshold: volume must exceed avg * this multiplier
 
     Returns:
-        "BUY" if the most recent completed candle is a swing low, else "HOLD"
+        (signal, confidence) — e.g. ("BUY", 0.85) or ("HOLD", 0.0)
     """
     if len(df) < lookback * 2 + vol_period:
-        return "HOLD"
+        return "HOLD", 0.0
 
     avg_volume = df["volume"].rolling(window=vol_period).mean()
 
@@ -34,8 +37,22 @@ def detect_swing_low(df, lookback=5, vol_period=20, vol_threshold=1.2):
     is_local_min = candle_low <= window.min()
 
     # Volume confirmation
-    has_volume = df["volume"].iloc[idx] > avg_volume.iloc[idx] * vol_threshold
+    volume_ratio = df["volume"].iloc[idx] / avg_volume.iloc[idx]
+    has_volume = volume_ratio > vol_threshold
 
     if is_local_min and has_volume:
-        return "BUY"
-    return "HOLD"
+        # Confidence based on volume strength and price position
+        confidence = 0.7
+        if volume_ratio > 1.5:
+            confidence += 0.1
+        if volume_ratio > 2.0:
+            confidence += 0.05
+
+        # Price position: how close to recent range low
+        recent = df["close"].iloc[-vol_period:]
+        price_position = (df["close"].iloc[idx] - recent.min()) / (recent.max() - recent.min() + 1e-10)
+        if price_position < 0.3:
+            confidence += 0.1
+
+        return "BUY", min(confidence, 1.0)
+    return "HOLD", 0.0
