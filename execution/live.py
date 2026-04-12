@@ -10,6 +10,7 @@ from risk.stop_loss import calculate_stop_loss, is_stop_triggered
 from risk.circuit_breaker import CircuitBreaker
 from risk.regime import detect_regime, get_regime_params
 from risk.trailing_stop import TrailingStop
+from notifications.telegram import TelegramNotifier
 
 load_dotenv()
 
@@ -35,6 +36,7 @@ class LiveTrader:
         self.trailing_stop = None
         self.regime = "RANGING"
         self.circuit_breaker = CircuitBreaker()
+        self.notifier = TelegramNotifier()
         self.balance = self._fetch_balance()
         self._ensure_csv()
 
@@ -81,6 +83,7 @@ class LiveTrader:
         regime_params = get_regime_params(self.regime)
 
         if self.circuit_breaker.check(self.balance):
+            self.notifier.notify_circuit_breaker(self.balance, self.circuit_breaker.threshold)
             return self.circuit_breaker.status(self.balance)
 
         # Check trailing stop on existing position
@@ -132,6 +135,7 @@ class LiveTrader:
 
         self.balance = self._fetch_balance()
         self._log_trade("BUY", signal, filled_price, filled_amount, stop_loss, 0)
+        self.notifier.notify_trade_opened("BUY", filled_amount, filled_price, stop_loss, self.regime)
         return f"LIVE BOUGHT {filled_amount:.6f} BTC @ ${filled_price:.2f} (stop: ${stop_loss:.2f})"
 
     def _close_position(self, price, reason="MANUAL"):
@@ -145,6 +149,7 @@ class LiveTrader:
         self.balance = self._fetch_balance()
 
         self._log_trade("SELL", reason, filled_price, size_btc, 0, pnl)
+        self.notifier.notify_trade_closed(reason, filled_price, pnl, self.balance)
         self.position = None
         self.trailing_stop = None
         return f"LIVE SOLD @ ${filled_price:.2f} ({reason}) — PnL: ${pnl:.2f} — Balance: ${self.balance:.2f}"

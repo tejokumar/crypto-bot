@@ -9,6 +9,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - `signals/` — 4-strategy ensemble (swing, bollinger, momentum, trend) with weighted confidence voting
 - `risk/` — Position sizing, stop loss, circuit breaker, trailing stop, market regime detection
 - `execution/` — Order management (paper and live modes)
+- `notifications/` — Telegram notifications on trades, errors, circuit breaker
 - `logs/` — Trade log CSV, signal log
 - `bot.py` — Main entry point
 

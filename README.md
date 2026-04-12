@@ -11,6 +11,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - **4-strategy ensemble** — swing, mean reversion, momentum, and trend following with weighted confidence voting
 - **Risk controls** — $20 max position size, 3% hard stop loss, circuit breaker at $85, trailing stops
 - **Market regime detection** — classifies market as VOLATILE, TRENDING, or RANGING and adapts risk parameters
+- **Telegram notifications** — alerts on trade open/close, errors, and circuit breaker trips
 - **Terminal dashboard** — shows current price, signals, open position, circuit breaker status, and recent trades
 
 ## Project Structure
@@ -34,6 +35,8 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 │   ├── trailing_stop.py    Activates at 3% profit, closes on 2.5% drawdown
 │   ├── circuit_breaker.py  Halts trading below $85 balance
 │   └── regime.py           Market regime detection + adaptive parameters
+├── notifications/
+│   └── telegram.py     Telegram alerts on trades, errors, circuit breaker
 └── logs/               Trade and signal logs
 ```
 
