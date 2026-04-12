@@ -8,6 +8,7 @@ from risk.circuit_breaker import CircuitBreaker
 from risk.regime import detect_regime, get_regime_params
 from risk.trailing_stop import TrailingStop
 from notifications.telegram import TelegramNotifier
+from risk.rl_sizer import RLPositionSizer
 
 TRADES_CSV = os.path.join(os.path.dirname(__file__), "..", "logs", "trades.csv")
 CSV_HEADERS = ["timestamp", "action", "signal", "price", "size", "stop_loss", "pnl", "balance"]
@@ -21,6 +22,8 @@ class PaperTrader:
         self.regime = "RANGING"
         self.circuit_breaker = CircuitBreaker()
         self.notifier = TelegramNotifier()
+        self.rl_sizer = RLPositionSizer()
+        self.peak_balance = STARTING_BALANCE
         self._ensure_csv()
         self._load_state()
 
@@ -56,16 +59,21 @@ class PaperTrader:
                 f"{self.balance:.2f}",
             ])
 
-    def execute(self, signal, current_price, df=None):
+    def execute(self, signal, current_price, df=None, consensus=0.0):
         """Process a signal at the current price.
 
         Args:
             signal: "BUY" or "HOLD"
             current_price: latest BTC price
             df: OHLCV DataFrame for regime detection (optional)
+            consensus: ensemble consensus score for RL sizing
 
         Returns a description of the action taken.
         """
+        # Track peak balance
+        if self.balance > self.peak_balance:
+            self.peak_balance = self.balance
+
         # Detect market regime
         if df is not None:
             self.regime = detect_regime(df)
@@ -78,18 +86,26 @@ class PaperTrader:
         # Check trailing stop on existing position
         if self.position and self.trailing_stop:
             if self.trailing_stop.update(current_price):
-                return self._close_position(current_price, reason="TRAILING_STOP")
+                return self._close_position(current_price, reason="TRAILING_STOP", df=df, consensus=consensus)
 
         # Check hard stop loss on existing position
         if self.position and is_stop_triggered(current_price, self.position["stop_loss"]):
-            return self._close_position(current_price, reason="STOP_LOSS")
+            return self._close_position(current_price, reason="STOP_LOSS", df=df, consensus=consensus)
 
         # Open new position if signal is BUY and no open position
         if signal == "BUY" and self.position is None:
+            # RL adjusts size multiplier on top of regime
+            rl_mult = 1.0
+            if df is not None:
+                rl_mult = self.rl_sizer.get_size_multiplier(
+                    df, consensus, self.balance, self.peak_balance
+                )
+            combined_mult = regime_params["position_size_mult"] * rl_mult
+
             size_usd, size_btc = calculate_position(
                 self.balance, current_price,
                 has_open_position=False,
-                size_mult=regime_params["position_size_mult"],
+                size_mult=combined_mult,
             )
             if size_btc > 0:
                 return self._open_position(
@@ -121,14 +137,20 @@ class PaperTrader:
         self.notifier.notify_trade_opened("BUY", size_btc, price, stop_loss, self.regime)
         return f"BOUGHT {size_btc:.6f} BTC @ ${price:.2f} (stop: ${stop_loss:.2f})"
 
-    def _close_position(self, price, reason="MANUAL"):
+    def _close_position(self, price, reason="MANUAL", df=None, consensus=0.0):
         entry = self.position["entry_price"]
         size_btc = self.position["size_btc"]
         pnl = (price - entry) * size_btc
+        pnl_pct = (price - entry) / entry * 100
         self.balance += pnl
 
         self._log_trade("SELL", reason, price, size_btc, 0, pnl)
         self.notifier.notify_trade_closed(reason, price, pnl, self.balance)
+
+        # Update RL agent with trade result
+        if df is not None:
+            self.rl_sizer.update(pnl_pct, df, consensus, self.balance, self.peak_balance)
+
         self.position = None
         self.trailing_stop = None
         return f"SOLD @ ${price:.2f} ({reason}) — PnL: ${pnl:.2f} — Balance: ${self.balance:.2f}"

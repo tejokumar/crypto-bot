@@ -7,7 +7,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 ## Architecture
 - `data/` — OHLCV fetching and caching
 - `signals/` — 4-strategy ensemble (swing, bollinger, momentum, trend) with weighted confidence voting
-- `risk/` — Position sizing, stop loss, circuit breaker, trailing stop, market regime detection
+- `risk/` — Position sizing, stop loss, circuit breaker, trailing stop, market regime, RL position sizer
 - `execution/` — Order management (paper and live modes)
 - `notifications/` — Telegram notifications on trades, errors, circuit breaker
 - `logs/` — Trade log CSV, signal log
@@ -27,6 +27,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - Max 1 open position at a time
 - Circuit breaker: halt if account drops below $85
 - Market regime detection: VOLATILE / TRENDING / RANGING adapts risk params
+- RL position sizing: Q-learning agent adapts position size based on market state
 - API key has NO withdrawal permissions
 
 ## Modes
