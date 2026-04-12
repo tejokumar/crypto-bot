@@ -7,9 +7,10 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 ## Features
 
 - **Paper mode** (default) — simulates trades and logs to CSV, no real orders
+- **Live mode** — places real market orders on Kraken, requires explicit `--live` flag
 - **Ensemble signals** — swing low detector + Bollinger Band mean reversion must both agree to trigger a BUY
 - **Risk controls** — $20 max position size, 3% hard stop loss, circuit breaker at $85
-- **Terminal dashboard** — shows current price, signals, open position, and recent trades
+- **Terminal dashboard** — shows current price, signals, open position, circuit breaker status, and recent trades
 
 ## Project Structure
 
@@ -22,8 +23,12 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 │   ├── bollinger.py    Bollinger Band mean reversion signal
 │   └── ensemble.py     Ensemble vote (both must agree)
 ├── execution/
-│   └── paper.py        Paper trading engine with CSV logging
-├── risk/               Position sizing, stop loss, circuit breaker (Phase 2)
+│   ├── paper.py        Paper trading engine with CSV logging
+│   └── live.py         Live trading engine with real Kraken orders
+├── risk/
+│   ├── position_sizer.py   $20 max position, 1 open position limit
+│   ├── stop_loss.py        3% hard stop loss
+│   └── circuit_breaker.py  Halts trading below $85 balance
 └── logs/               Trade and signal logs
 ```
 
@@ -52,11 +57,13 @@ cp .env.example .env
 # Activate the virtual environment
 source venv/bin/activate
 
-# Run once (single iteration, good for testing)
-python bot.py --once
+# Paper mode (default) — no real orders
+python bot.py --once          # single run
+python bot.py                 # 1h loop
 
-# Run on a 1h loop
-python bot.py
+# Live mode �� real orders on Kraken (requires API keys in .env)
+python bot.py --live --once   # single run
+python bot.py --live          # 1h loop
 ```
 
 ## Signal Stack

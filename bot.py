@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Crypto Trading Bot — Paper Mode (Phase 1)"""
+"""Crypto Trading Bot — Paper & Live Modes"""
 
 import os
 import sys
@@ -15,14 +15,25 @@ from execution.paper import PaperTrader
 
 load_dotenv()
 
+LIVE_MODE = "--live" in sys.argv
+
+
+def get_trader():
+    """Return the appropriate trader based on mode."""
+    if LIVE_MODE:
+        from execution.live import LiveTrader
+        return LiveTrader()
+    return PaperTrader()
+
 
 def print_dashboard(price, swing, bollinger, ensemble, action, trader):
     """Print a simple terminal dashboard."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     trades = trader.get_last_trades(3)
+    mode = "LIVE" if LIVE_MODE else "PAPER"
 
     print("\n" + "=" * 60)
-    print(f"  CRYPTO BOT — PAPER MODE        {now}")
+    print(f"  CRYPTO BOT — {mode} MODE        {now}")
     print("=" * 60)
     print(f"  BTC/USD Price:   ${price:,.2f}")
     print(f"  Balance:         ${trader.balance:,.2f}")
@@ -64,23 +75,29 @@ def run_once():
     bollinger = bollinger_signal(df)
     ensemble = ensemble_signal(df)
 
-    trader = PaperTrader()
+    trader = get_trader()
     action = trader.execute(ensemble, price)
 
     print_dashboard(price, swing, bollinger, ensemble, action, trader)
 
 
 def main():
+    mode = "LIVE" if LIVE_MODE else "PAPER"
+
+    if LIVE_MODE:
+        print("=" * 60)
+        print("  WARNING: LIVE MODE — real orders will be placed on Kraken")
+        print("=" * 60)
+
     if "--once" in sys.argv:
         run_once()
         return
 
     from apscheduler.schedulers.blocking import BlockingScheduler
 
-    print("Starting bot in PAPER mode — running every 1h")
+    print(f"Starting bot in {mode} mode — running every 1h")
     print("Press Ctrl+C to stop\n")
 
-    # Run immediately on start
     run_once()
 
     scheduler = BlockingScheduler()
