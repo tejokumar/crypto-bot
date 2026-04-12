@@ -26,6 +26,7 @@ def print_dashboard(price, swing, bollinger, ensemble, action, trader):
     print("=" * 60)
     print(f"  BTC/USD Price:   ${price:,.2f}")
     print(f"  Balance:         ${trader.balance:,.2f}")
+    print(f"  Circuit Breaker: {trader.circuit_breaker.status(trader.balance)}")
     print("-" * 60)
     print(f"  Signals:")
     print(f"    Swing Low:     {swing}")

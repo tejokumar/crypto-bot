@@ -2,19 +2,19 @@ import csv
 import os
 from datetime import datetime, timezone
 
+from risk.position_sizer import calculate_position, STARTING_BALANCE
+from risk.stop_loss import calculate_stop_loss, is_stop_triggered
+from risk.circuit_breaker import CircuitBreaker
+
 TRADES_CSV = os.path.join(os.path.dirname(__file__), "..", "logs", "trades.csv")
 CSV_HEADERS = ["timestamp", "action", "signal", "price", "size", "stop_loss", "pnl", "balance"]
-
-STARTING_BALANCE = 100.0
-MAX_POSITION_SIZE = 20.0
-STOP_LOSS_PCT = 0.03
-CIRCUIT_BREAKER = 85.0
 
 
 class PaperTrader:
     def __init__(self):
         self.balance = STARTING_BALANCE
-        self.position = None  # {"entry_price": float, "size": float, "stop_loss": float}
+        self.position = None
+        self.circuit_breaker = CircuitBreaker()
         self._ensure_csv()
         self._load_state()
 
@@ -55,28 +55,28 @@ class PaperTrader:
 
         Returns a description of the action taken.
         """
-        # Circuit breaker
-        if self.balance < CIRCUIT_BREAKER:
-            return f"CIRCUIT BREAKER: balance ${self.balance:.2f} < ${CIRCUIT_BREAKER:.2f} — halted"
+        if self.circuit_breaker.check(self.balance):
+            return self.circuit_breaker.status(self.balance)
 
         # Check stop loss on existing position
-        if self.position:
-            if current_price <= self.position["stop_loss"]:
-                return self._close_position(current_price, reason="STOP_LOSS")
+        if self.position and is_stop_triggered(current_price, self.position["stop_loss"]):
+            return self._close_position(current_price, reason="STOP_LOSS")
 
-        # No new entries if we already have a position
+        # Open new position if signal is BUY and no open position
         if signal == "BUY" and self.position is None:
-            return self._open_position(current_price, signal)
+            size_usd, size_btc = calculate_position(
+                self.balance, current_price, has_open_position=False
+            )
+            if size_btc > 0:
+                return self._open_position(current_price, signal, size_usd, size_btc)
 
         if self.position:
             return f"HOLDING position @ ${self.position['entry_price']:.2f} (stop: ${self.position['stop_loss']:.2f})"
 
         return "NO SIGNAL — waiting"
 
-    def _open_position(self, price, signal):
-        size_usd = min(MAX_POSITION_SIZE, self.balance)
-        size_btc = size_usd / price
-        stop_loss = price * (1 - STOP_LOSS_PCT)
+    def _open_position(self, price, signal, size_usd, size_btc):
+        stop_loss = calculate_stop_loss(price)
 
         self.position = {
             "entry_price": price,
