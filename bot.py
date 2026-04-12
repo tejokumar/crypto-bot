@@ -14,7 +14,7 @@ from notifications.telegram import TelegramNotifier
 
 load_dotenv()
 
-LIVE_MODE = "--live" in sys.argv
+LIVE_MODE = "--live" in sys.argv or os.getenv("MODE", "paper").lower() == "live"
 
 
 def get_trader():
