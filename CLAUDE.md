@@ -41,6 +41,8 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - Always test signal changes in paper mode first
 - Log every decision with timestamp and reason
 - Keep signal generation and execution strictly separated
+- Always work in a feature branch — create a PR to merge into main
+- Update README.md as needed before creating a PR
 
 ## Current Status
 - [x] Phase 1: Data pipeline + paper trading
