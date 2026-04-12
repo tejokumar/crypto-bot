@@ -43,6 +43,6 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - Keep signal generation and execution strictly separated
 
 ## Current Status
-- [ ] Phase 1: Data pipeline + paper trading
+- [x] Phase 1: Data pipeline + paper trading
 - [x] Phase 2: Risk management layer
 - [ ] Phase 3: Live execution
