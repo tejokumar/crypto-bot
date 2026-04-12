@@ -2,7 +2,8 @@
 
 ## Project Overview
 A Kraken-based crypto trading bot built for learning and experimentation.
-Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
+Starting capital: $100. Instruments: BTC/USD, ETH/USD, SOL/USD. Timeframe: 1h candles.
+Max 3 open positions at a time (one per symbol).
 
 ## Architecture
 - `data/` — OHLCV fetching and caching
@@ -26,7 +27,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - Max position size: $20 per trade (regime-adjusted)
 - Hard stop loss: 3% base, adjusted by market regime (VOLATILE wider, RANGING tighter)
 - Trailing stop: activates at 3% profit, closes on 2.5% drawdown from peak
-- Max 1 open position at a time
+- Max 3 open positions at a time (one per symbol)
 - Circuit breaker: halt if account drops below $85
 - Market regime detection: VOLATILE / TRENDING / RANGING adapts risk params
 - RL position sizing: Q-learning agent adapts position size based on market state
