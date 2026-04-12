@@ -39,6 +39,12 @@ jobs:
           restore-keys: |
             trades-log-
 
+      - name: Ensure state files exist
+        run: |
+          mkdir -p logs
+          touch rl_state.json
+          touch logs/trades.csv
+
       - name: Execute Bot
         env:
           KRAKEN_API_KEY: ${{ secrets.KRAKEN_API_KEY }}
