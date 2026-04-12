@@ -7,7 +7,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 ## Architecture
 - `data/` — OHLCV fetching and caching
 - `signals/` — 4-strategy ensemble (swing, bollinger, momentum, trend) with weighted confidence voting
-- `risk/` — Position sizing, stop loss, circuit breaker
+- `risk/` — Position sizing, stop loss, circuit breaker, trailing stop, market regime detection
 - `execution/` — Order management (paper and live modes)
 - `logs/` — Trade log CSV, signal log
 - `bot.py` — Main entry point
@@ -20,10 +20,12 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - Schedule or APScheduler — Run loop
 
 ## Trading Rules (Non-Negotiable)
-- Max position size: $20 per trade
-- Hard stop loss: 3% on every trade, no exceptions
+- Max position size: $20 per trade (regime-adjusted)
+- Hard stop loss: 3% base, adjusted by market regime (VOLATILE wider, RANGING tighter)
+- Trailing stop: activates at 3% profit, closes on 2.5% drawdown from peak
 - Max 1 open position at a time
 - Circuit breaker: halt if account drops below $85
+- Market regime detection: VOLATILE / TRENDING / RANGING adapts risk params
 - API key has NO withdrawal permissions
 
 ## Modes

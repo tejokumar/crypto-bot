@@ -42,6 +42,7 @@ def print_dashboard(price, signal, consensus, details, action, trader):
     print("=" * 60)
     print(f"  BTC/USD Price:   ${price:,.2f}")
     print(f"  Balance:         ${trader.balance:,.2f}")
+    print(f"  Market Regime:   {trader.regime}")
     print(f"  Circuit Breaker: {trader.circuit_breaker.status(trader.balance)}")
     print("-" * 60)
     print(f"  Signals:")
@@ -59,6 +60,8 @@ def print_dashboard(price, signal, consensus, details, action, trader):
         print(f"  Stop Loss:       ${pos['stop_loss']:,.2f}")
         unrealized = (price - pos["entry_price"]) * pos["size_btc"]
         print(f"  Unrealized PnL:  ${unrealized:,.2f}")
+        if trader.trailing_stop:
+            print(f"  Trailing Stop:   {trader.trailing_stop.status()}")
         print("-" * 60)
 
     print("  Last Trades:")
@@ -81,7 +84,7 @@ def run_once():
     signal, consensus, details = ensemble_signal(df)
 
     trader = get_trader()
-    action = trader.execute(signal, price)
+    action = trader.execute(signal, price, df=df)
 
     print_dashboard(price, signal, consensus, details, action, trader)
 
