@@ -44,6 +44,7 @@ def print_dashboard(price, signal, consensus, details, action, trader):
     print(f"  BTC/USD Price:   ${price:,.2f}")
     print(f"  Balance:         ${trader.balance:,.2f}")
     print(f"  Market Regime:   {trader.regime}")
+    print(f"  RL Agent:        {trader.rl_sizer.status()}")
     print(f"  Circuit Breaker: {trader.circuit_breaker.status(trader.balance)}")
     print("-" * 60)
     print(f"  Signals:")
@@ -92,7 +93,7 @@ def run_once():
         signal, consensus, details = ensemble_signal(df)
 
         trader = get_trader()
-        action = trader.execute(signal, price, df=df)
+        action = trader.execute(signal, price, df=df, consensus=consensus)
 
         print_dashboard(price, signal, consensus, details, action, trader)
     except Exception as e:

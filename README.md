@@ -11,6 +11,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - **4-strategy ensemble** — swing, mean reversion, momentum, and trend following with weighted confidence voting
 - **Risk controls** — $20 max position size, 3% hard stop loss, circuit breaker at $85, trailing stops
 - **Market regime detection** — classifies market as VOLATILE, TRENDING, or RANGING and adapts risk parameters
+- **RL position sizing** — Q-learning agent that learns optimal position sizes from trade outcomes
 - **Telegram notifications** — alerts on trade open/close, errors, and circuit breaker trips
 - **Terminal dashboard** — shows current price, signals, open position, circuit breaker status, and recent trades
 
@@ -35,7 +36,8 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 │   ├── stop_loss.py        3% hard stop loss (regime-adjusted)
 │   ├── trailing_stop.py    Activates at 3% profit, closes on 2.5% drawdown
 │   ├── circuit_breaker.py  Halts trading below $85 balance
-│   └── regime.py           Market regime detection + adaptive parameters
+│   ├── regime.py           Market regime detection + adaptive parameters
+│   └── rl_sizer.py        Q-learning RL agent for dynamic position sizing
 ├── notifications/
 │   └── telegram.py     Telegram alerts on trades, errors, circuit breaker
 └── logs/               Trade and signal logs
@@ -108,3 +110,7 @@ The bot classifies the market into three regimes and adapts risk parameters:
 | **VOLATILE** | 4.5% (wider) | 6% (same) | 50% (reduced) |
 | **TRENDING** | 3.6% (slightly wider) | 9% (bigger) | 100% (full) |
 | **RANGING** | 2.4% (tighter) | 4.2% (smaller) | 80% (slightly reduced) |
+
+## Reinforcement Learning Position Sizing
+
+A Q-learning agent learns optimal position sizes from trade outcomes. It observes market state (volatility, trend strength, recent win rate, drawdown, signal confidence) and selects from 5 position size options (20%, 33%, 50%, 70%, 100% of max). After each trade, it receives a reward based on PnL and updates its Q-table. The Q-table persists to `rl_state.json` across runs, allowing the agent to learn continuously.
