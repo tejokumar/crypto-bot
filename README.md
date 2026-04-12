@@ -105,7 +105,7 @@ Four strategies vote independently with confidence scores. The ensemble aggregat
 
 ### Sentiment Filter (CryptoCompare)
 
-Sentiment is confirmatory, not predictive. The bot fetches recent crypto news from CryptoCompare and scores headlines using keyword analysis. If the ensemble says BUY but sentiment is strongly negative (score < -0.3), the trade is vetoed. Requires `CRYPTOCOMPARE_API_KEY` in `.env` (optional — skipped if not set).
+Sentiment is confirmatory, not predictive. The bot fetches recent crypto news from CryptoCompare and sends headlines to **Claude Haiku** for nuanced sentiment scoring. Unlike keyword matching, the LLM understands context (e.g., "rally fails" is bearish). If the score drops below -0.3, the trade is vetoed. Requires `CRYPTOCOMPARE_API_KEY` and `ANTHROPIC_API_KEY` in `.env` (optional — returns neutral if not set). Estimated cost: ~$6/month.
 
 ## Trading Rules
 

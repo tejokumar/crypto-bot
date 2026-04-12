@@ -4,4 +4,5 @@ numpy
 python-dotenv
 python-telegram-bot
 requests
+anthropic
 apscheduler

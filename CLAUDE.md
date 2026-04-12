@@ -18,6 +18,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - ccxt — Kraken API abstraction
 - pandas, numpy — Data manipulation
 - python-telegram-bot — Notifications
+- anthropic — Claude Haiku for sentiment analysis
 - Schedule or APScheduler — Run loop
 - GitHub Actions — Zero-cost cloud automation (every 15 min)
 
@@ -42,8 +43,8 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 4. Trend following — MA crossover, fast 10 / slow 50 (20% weight)
 Each strategy returns a signal + confidence score. Ensemble aggregates
 weighted confidence and only triggers BUY when consensus >= 60%.
-Sentiment layer (CryptoCompare news) acts as confirmatory filter —
-vetoes BUY if sentiment is strongly negative (< -0.3).
+Sentiment layer (CryptoCompare news + Claude Haiku LLM) acts as
+confirmatory filter — vetoes BUY if sentiment is strongly negative (< -0.3).
 
 ## Development Rules
 - Always use a Python virtual environment (`venv/`) — never install packages globally
