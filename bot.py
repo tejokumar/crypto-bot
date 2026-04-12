@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Crypto Trading Bot — Paper Mode (Phase 1)"""
+
+import os
+import sys
+from datetime import datetime, timezone
+
+from dotenv import load_dotenv
+
+from data.fetcher import fetch_ohlcv, get_current_price
+from signals.ensemble import ensemble_signal
+from signals.swing import detect_swing_low
+from signals.bollinger import bollinger_signal
+from execution.paper import PaperTrader
+
+load_dotenv()
+
+
+def print_dashboard(price, swing, bollinger, ensemble, action, trader):
+    """Print a simple terminal dashboard."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    trades = trader.get_last_trades(3)
+
+    print("\n" + "=" * 60)
+    print(f"  CRYPTO BOT — PAPER MODE        {now}")
+    print("=" * 60)
+    print(f"  BTC/USD Price:   ${price:,.2f}")
+    print(f"  Balance:         ${trader.balance:,.2f}")
+    print("-" * 60)
+    print(f"  Signals:")
+    print(f"    Swing Low:     {swing}")
+    print(f"    Bollinger:     {bollinger}")
+    print(f"    Ensemble:      {ensemble}")
+    print(f"  Action:          {action}")
+    print("-" * 60)
+
+    if trader.position:
+        pos = trader.position
+        print(f"  Open Position:   {pos['size_btc']:.6f} BTC @ ${pos['entry_price']:,.2f}")
+        print(f"  Stop Loss:       ${pos['stop_loss']:,.2f}")
+        unrealized = (price - pos["entry_price"]) * pos["size_btc"]
+        print(f"  Unrealized PnL:  ${unrealized:,.2f}")
+        print("-" * 60)
+
+    print("  Last Trades:")
+    if trades:
+        for t in trades:
+            pnl = t.get("pnl", "")
+            pnl_str = f"  PnL: ${float(pnl):,.2f}" if pnl else ""
+            print(f"    {t['timestamp'][:19]}  {t['action']:4s}  ${float(t['price']):,.2f}{pnl_str}")
+    else:
+        print("    (none)")
+    print("=" * 60 + "\n")
+
+
+def run_once():
+    """Execute one iteration of the trading loop."""
+    print("Fetching market data...")
+    df = fetch_ohlcv(symbol="BTC/USD", timeframe="1h", limit=100)
+    price = get_current_price(symbol="BTC/USD")
+
+    swing = detect_swing_low(df)
+    bollinger = bollinger_signal(df)
+    ensemble = ensemble_signal(df)
+
+    trader = PaperTrader()
+    action = trader.execute(ensemble, price)
+
+    print_dashboard(price, swing, bollinger, ensemble, action, trader)
+
+
+def main():
+    if "--once" in sys.argv:
+        run_once()
+        return
+
+    from apscheduler.schedulers.blocking import BlockingScheduler
+
+    print("Starting bot in PAPER mode — running every 1h")
+    print("Press Ctrl+C to stop\n")
+
+    # Run immediately on start
+    run_once()
+
+    scheduler = BlockingScheduler()
+    scheduler.add_job(run_once, "interval", hours=1)
+
+    try:
+        scheduler.start()
+    except KeyboardInterrupt:
+        print("\nBot stopped.")
+
+
+if __name__ == "__main__":
+    main()

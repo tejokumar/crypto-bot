@@ -1,3 +1,5 @@
 node_modules/
+venv/
 .env
 .DS_Store
+__pycache__/

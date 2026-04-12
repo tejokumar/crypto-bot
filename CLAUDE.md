@@ -1,0 +1,48 @@
+# Crypto Trading Bot — CLAUDE.md
+
+## Project Overview
+A Kraken-based crypto trading bot built for learning and experimentation.
+Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
+
+## Architecture
+- `data/` — OHLCV fetching and caching
+- `signals/` — Signal generation (swing detector, Bollinger Bands, ensemble)
+- `risk/` — Position sizing, stop loss, circuit breaker
+- `execution/` — Order management (paper and live modes)
+- `logs/` — Trade log CSV, signal log
+- `bot.py` — Main entry point
+
+## Tech Stack
+- Python 3.11+
+- ccxt — Kraken API abstraction
+- pandas, numpy — Data manipulation
+- python-telegram-bot — Notifications
+- Schedule or APScheduler — Run loop
+
+## Trading Rules (Non-Negotiable)
+- Max position size: $20 per trade
+- Hard stop loss: 3% on every trade, no exceptions
+- Max 1 open position at a time
+- Circuit breaker: halt if account drops below $85
+- API key has NO withdrawal permissions
+
+## Modes
+- PAPER mode: default, logs simulated trades to CSV, no real orders
+- LIVE mode: requires explicit flag `--live`, real Kraken orders
+
+## Signal Stack
+1. Swing low detection with volume confirmation
+2. Bollinger Band mean reversion
+3. Simple ensemble vote (both must agree to trigger)
+
+## Development Rules
+- Always use a Python virtual environment (`venv/`) — never install packages globally
+- Never hardcode API keys — use .env file
+- Always test signal changes in paper mode first
+- Log every decision with timestamp and reason
+- Keep signal generation and execution strictly separated
+
+## Current Status
+- [ ] Phase 1: Data pipeline + paper trading
+- [ ] Phase 2: Risk management layer
+- [ ] Phase 3: Live execution
