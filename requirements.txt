@@ -3,4 +3,5 @@ pandas
 numpy
 python-dotenv
 python-telegram-bot
+requests
 apscheduler

@@ -7,6 +7,7 @@ from risk.stop_loss import calculate_stop_loss, is_stop_triggered
 from risk.circuit_breaker import CircuitBreaker
 from risk.regime import detect_regime, get_regime_params
 from risk.trailing_stop import TrailingStop
+from notifications.telegram import TelegramNotifier
 
 TRADES_CSV = os.path.join(os.path.dirname(__file__), "..", "logs", "trades.csv")
 CSV_HEADERS = ["timestamp", "action", "signal", "price", "size", "stop_loss", "pnl", "balance"]
@@ -19,6 +20,7 @@ class PaperTrader:
         self.trailing_stop = None
         self.regime = "RANGING"
         self.circuit_breaker = CircuitBreaker()
+        self.notifier = TelegramNotifier()
         self._ensure_csv()
         self._load_state()
 
@@ -70,6 +72,7 @@ class PaperTrader:
         regime_params = get_regime_params(self.regime)
 
         if self.circuit_breaker.check(self.balance):
+            self.notifier.notify_circuit_breaker(self.balance, self.circuit_breaker.threshold)
             return self.circuit_breaker.status(self.balance)
 
         # Check trailing stop on existing position
@@ -115,6 +118,7 @@ class PaperTrader:
         self.trailing_stop = TrailingStop(price)
 
         self._log_trade("BUY", signal, price, size_btc, stop_loss, 0)
+        self.notifier.notify_trade_opened("BUY", size_btc, price, stop_loss, self.regime)
         return f"BOUGHT {size_btc:.6f} BTC @ ${price:.2f} (stop: ${stop_loss:.2f})"
 
     def _close_position(self, price, reason="MANUAL"):
@@ -124,6 +128,7 @@ class PaperTrader:
         self.balance += pnl
 
         self._log_trade("SELL", reason, price, size_btc, 0, pnl)
+        self.notifier.notify_trade_closed(reason, price, pnl, self.balance)
         self.position = None
         self.trailing_stop = None
         return f"SOLD @ ${price:.2f} ({reason}) — PnL: ${pnl:.2f} — Balance: ${self.balance:.2f}"

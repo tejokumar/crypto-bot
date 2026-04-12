@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from data.fetcher import fetch_ohlcv, get_current_price
 from signals.ensemble import ensemble_signal
 from execution.paper import PaperTrader
+from notifications.telegram import TelegramNotifier
 
 load_dotenv()
 
@@ -77,16 +78,21 @@ def print_dashboard(price, signal, consensus, details, action, trader):
 
 def run_once():
     """Execute one iteration of the trading loop."""
-    print("Fetching market data...")
-    df = fetch_ohlcv(symbol="BTC/USD", timeframe="1h", limit=100)
-    price = get_current_price(symbol="BTC/USD")
+    notifier = TelegramNotifier()
+    try:
+        print("Fetching market data...")
+        df = fetch_ohlcv(symbol="BTC/USD", timeframe="1h", limit=100)
+        price = get_current_price(symbol="BTC/USD")
 
-    signal, consensus, details = ensemble_signal(df)
+        signal, consensus, details = ensemble_signal(df)
 
-    trader = get_trader()
-    action = trader.execute(signal, price, df=df)
+        trader = get_trader()
+        action = trader.execute(signal, price, df=df)
 
-    print_dashboard(price, signal, consensus, details, action, trader)
+        print_dashboard(price, signal, consensus, details, action, trader)
+    except Exception as e:
+        notifier.notify_error(str(e))
+        raise
 
 
 def main():
