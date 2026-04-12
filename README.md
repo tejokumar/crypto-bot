@@ -9,7 +9,8 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - **Paper mode** (default) — simulates trades and logs to CSV, no real orders
 - **Live mode** — places real market orders on Kraken, requires explicit `--live` flag
 - **4-strategy ensemble** — swing, mean reversion, momentum, and trend following with weighted confidence voting
-- **Risk controls** — $20 max position size, 3% hard stop loss, circuit breaker at $85
+- **Risk controls** — $20 max position size, 3% hard stop loss, circuit breaker at $85, trailing stops
+- **Market regime detection** — classifies market as VOLATILE, TRENDING, or RANGING and adapts risk parameters
 - **Terminal dashboard** — shows current price, signals, open position, circuit breaker status, and recent trades
 
 ## Project Structure
@@ -29,8 +30,10 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 │   └── live.py         Live trading engine with real Kraken orders
 ├── risk/
 │   ├── position_sizer.py   $20 max position, 1 open position limit
-│   ├── stop_loss.py        3% hard stop loss
-│   └── circuit_breaker.py  Halts trading below $85 balance
+│   ├── stop_loss.py        3% hard stop loss (regime-adjusted)
+│   ├── trailing_stop.py    Activates at 3% profit, closes on 2.5% drawdown
+│   ├── circuit_breaker.py  Halts trading below $85 balance
+│   └── regime.py           Market regime detection + adaptive parameters
 └── logs/               Trade and signal logs
 ```
 
@@ -81,8 +84,19 @@ Four strategies vote independently with confidence scores. The ensemble aggregat
 
 ## Trading Rules
 
-- Max position size: $20 per trade
-- Hard stop loss: 3% on every trade
+- Max position size: $20 per trade (adjusted by market regime)
+- Hard stop loss: 3% on every trade (regime-adjusted: tighter in ranging, wider in volatile)
+- Trailing stop: activates after 3% profit, closes on 2.5% drawdown from peak
 - Max 1 open position at a time
 - Circuit breaker: halts trading if account drops below $85
 - API key must have NO withdrawal permissions
+
+## Market Regime Detection
+
+The bot classifies the market into three regimes and adapts risk parameters:
+
+| Regime | Stop Loss | Take Profit | Position Size |
+|--------|-----------|-------------|---------------|
+| **VOLATILE** | 4.5% (wider) | 6% (same) | 50% (reduced) |
+| **TRENDING** | 3.6% (slightly wider) | 9% (bigger) | 100% (full) |
+| **RANGING** | 2.4% (tighter) | 4.2% (smaller) | 80% (slightly reduced) |

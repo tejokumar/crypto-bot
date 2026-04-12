@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from risk.position_sizer import calculate_position, STARTING_BALANCE
 from risk.stop_loss import calculate_stop_loss, is_stop_triggered
 from risk.circuit_breaker import CircuitBreaker
+from risk.regime import detect_regime, get_regime_params
+from risk.trailing_stop import TrailingStop
 
 TRADES_CSV = os.path.join(os.path.dirname(__file__), "..", "logs", "trades.csv")
 CSV_HEADERS = ["timestamp", "action", "signal", "price", "size", "stop_loss", "pnl", "balance"]
@@ -14,6 +16,8 @@ class PaperTrader:
     def __init__(self):
         self.balance = STARTING_BALANCE
         self.position = None
+        self.trailing_stop = None
+        self.regime = "RANGING"
         self.circuit_breaker = CircuitBreaker()
         self._ensure_csv()
         self._load_state()
@@ -50,33 +54,57 @@ class PaperTrader:
                 f"{self.balance:.2f}",
             ])
 
-    def execute(self, signal, current_price):
+    def execute(self, signal, current_price, df=None):
         """Process a signal at the current price.
+
+        Args:
+            signal: "BUY" or "HOLD"
+            current_price: latest BTC price
+            df: OHLCV DataFrame for regime detection (optional)
 
         Returns a description of the action taken.
         """
+        # Detect market regime
+        if df is not None:
+            self.regime = detect_regime(df)
+        regime_params = get_regime_params(self.regime)
+
         if self.circuit_breaker.check(self.balance):
             return self.circuit_breaker.status(self.balance)
 
-        # Check stop loss on existing position
+        # Check trailing stop on existing position
+        if self.position and self.trailing_stop:
+            if self.trailing_stop.update(current_price):
+                return self._close_position(current_price, reason="TRAILING_STOP")
+
+        # Check hard stop loss on existing position
         if self.position and is_stop_triggered(current_price, self.position["stop_loss"]):
             return self._close_position(current_price, reason="STOP_LOSS")
 
         # Open new position if signal is BUY and no open position
         if signal == "BUY" and self.position is None:
             size_usd, size_btc = calculate_position(
-                self.balance, current_price, has_open_position=False
+                self.balance, current_price,
+                has_open_position=False,
+                size_mult=regime_params["position_size_mult"],
             )
             if size_btc > 0:
-                return self._open_position(current_price, signal, size_usd, size_btc)
+                return self._open_position(
+                    current_price, signal, size_usd, size_btc,
+                    regime_params["stop_loss_pct"],
+                )
 
         if self.position:
-            return f"HOLDING position @ ${self.position['entry_price']:.2f} (stop: ${self.position['stop_loss']:.2f})"
+            trail_status = self.trailing_stop.status() if self.trailing_stop else "N/A"
+            return (
+                f"HOLDING @ ${self.position['entry_price']:.2f} "
+                f"(stop: ${self.position['stop_loss']:.2f}, trail: {trail_status})"
+            )
 
         return "NO SIGNAL — waiting"
 
-    def _open_position(self, price, signal, size_usd, size_btc):
-        stop_loss = calculate_stop_loss(price)
+    def _open_position(self, price, signal, size_usd, size_btc, stop_loss_pct):
+        stop_loss = calculate_stop_loss(price, stop_loss_pct)
 
         self.position = {
             "entry_price": price,
@@ -84,6 +112,7 @@ class PaperTrader:
             "size_btc": size_btc,
             "stop_loss": stop_loss,
         }
+        self.trailing_stop = TrailingStop(price)
 
         self._log_trade("BUY", signal, price, size_btc, stop_loss, 0)
         return f"BOUGHT {size_btc:.6f} BTC @ ${price:.2f} (stop: ${stop_loss:.2f})"
@@ -96,7 +125,8 @@ class PaperTrader:
 
         self._log_trade("SELL", reason, price, size_btc, 0, pnl)
         self.position = None
-        return f"SOLD @ ${price:.2f} — PnL: ${pnl:.2f} — Balance: ${self.balance:.2f}"
+        self.trailing_stop = None
+        return f"SOLD @ ${price:.2f} ({reason}) — PnL: ${pnl:.2f} — Balance: ${self.balance:.2f}"
 
     def get_last_trades(self, n=3):
         """Return the last n trades from the CSV."""

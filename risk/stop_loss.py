@@ -1,18 +1,17 @@
 STOP_LOSS_PCT = 0.03
 
 
-def calculate_stop_loss(entry_price):
+def calculate_stop_loss(entry_price, stop_loss_pct=STOP_LOSS_PCT):
     """Calculate the stop loss price for a position.
-
-    Hard stop at 3% below entry — no exceptions.
 
     Args:
         entry_price: the price at which the position was opened
+        stop_loss_pct: stop loss percentage (default 3%, regime may adjust)
 
     Returns:
         stop loss price
     """
-    return entry_price * (1 - STOP_LOSS_PCT)
+    return entry_price * (1 - stop_loss_pct)
 
 
 def is_stop_triggered(current_price, stop_loss_price):
