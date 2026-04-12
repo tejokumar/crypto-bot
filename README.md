@@ -1,6 +1,6 @@
 # Crypto Trading Bot
 
-A Kraken-based BTC/USD trading bot built for learning and experimentation. Uses technical analysis signals (swing low detection + Bollinger Bands) with an ensemble voting system — only trades when both signals agree.
+A Kraken-based BTC/USD trading bot built for learning and experimentation. Uses a multi-strategy ensemble voting system with four independent signals — only trades when the weighted consensus exceeds 60%.
 
 Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 
@@ -8,7 +8,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 
 - **Paper mode** (default) — simulates trades and logs to CSV, no real orders
 - **Live mode** — places real market orders on Kraken, requires explicit `--live` flag
-- **Ensemble signals** — swing low detector + Bollinger Band mean reversion must both agree to trigger a BUY
+- **4-strategy ensemble** — swing, mean reversion, momentum, and trend following with weighted confidence voting
 - **Risk controls** — $20 max position size, 3% hard stop loss, circuit breaker at $85
 - **Terminal dashboard** — shows current price, signals, open position, circuit breaker status, and recent trades
 
@@ -19,9 +19,11 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 ├── data/
 │   └── fetcher.py      Kraken OHLCV data via ccxt
 ├── signals/
-│   ├── swing.py        Swing low detection with volume confirmation
-│   ├── bollinger.py    Bollinger Band mean reversion signal
-│   └── ensemble.py     Ensemble vote (both must agree)
+│   ├── swing.py        Swing low detection with volume confirmation (30%)
+│   ├── bollinger.py    Bollinger Band mean reversion (25%)
+│   ├── momentum.py     RSI + Rate of Change momentum (25%)
+│   ├── trend.py        Moving average crossover trend following (20%)
+│   └── ensemble.py     Weighted confidence voting (60% threshold)
 ├── execution/
 │   ├── paper.py        Paper trading engine with CSV logging
 │   └── live.py         Live trading engine with real Kraken orders
@@ -68,9 +70,14 @@ python bot.py --live          # 1h loop
 
 ## Signal Stack
 
-1. **Swing Low Detection** — identifies local price minima with volume confirmation (volume must exceed 1.2x the 20-period average)
-2. **Bollinger Band Mean Reversion** — triggers when price touches the lower band (2 standard deviations below 20-period SMA)
-3. **Ensemble** — only opens a position when both signals agree
+Four strategies vote independently with confidence scores. The ensemble aggregates weighted votes and only triggers a BUY when consensus exceeds 60%.
+
+| Strategy | Weight | Description |
+|----------|--------|-------------|
+| **Swing Low** | 30% | Local price minima with volume confirmation (> 1.2x 20-period avg) |
+| **Mean Reversion** | 25% | Bollinger Band — buy when price touches lower band (2 std, 20 SMA) |
+| **Momentum** | 25% | RSI + Rate of Change — strong momentum or oversold reversal |
+| **Trend Following** | 20% | Moving average crossover — fast (10) crosses above slow (50) |
 
 ## Trading Rules
 

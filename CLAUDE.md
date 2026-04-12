@@ -6,7 +6,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 
 ## Architecture
 - `data/` — OHLCV fetching and caching
-- `signals/` — Signal generation (swing detector, Bollinger Bands, ensemble)
+- `signals/` — 4-strategy ensemble (swing, bollinger, momentum, trend) with weighted confidence voting
 - `risk/` — Position sizing, stop loss, circuit breaker
 - `execution/` — Order management (paper and live modes)
 - `logs/` — Trade log CSV, signal log
@@ -30,10 +30,13 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 - PAPER mode: default, logs simulated trades to CSV, no real orders
 - LIVE mode: requires explicit flag `--live`, real Kraken orders
 
-## Signal Stack
-1. Swing low detection with volume confirmation
-2. Bollinger Band mean reversion
-3. Simple ensemble vote (both must agree to trigger)
+## Signal Stack (Weighted Ensemble — 60% consensus threshold)
+1. Swing low detection with volume confirmation (30% weight)
+2. Bollinger Band mean reversion (25% weight)
+3. Momentum — RSI + Rate of Change (25% weight)
+4. Trend following — MA crossover, fast 10 / slow 50 (20% weight)
+Each strategy returns a signal + confidence score. Ensemble aggregates
+weighted confidence and only triggers BUY when consensus >= 60%.
 
 ## Development Rules
 - Always use a Python virtual environment (`venv/`) — never install packages globally

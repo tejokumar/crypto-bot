@@ -9,8 +9,6 @@ from dotenv import load_dotenv
 
 from data.fetcher import fetch_ohlcv, get_current_price
 from signals.ensemble import ensemble_signal
-from signals.swing import detect_swing_low
-from signals.bollinger import bollinger_signal
 from execution.paper import PaperTrader
 
 load_dotenv()
@@ -26,7 +24,14 @@ def get_trader():
     return PaperTrader()
 
 
-def print_dashboard(price, swing, bollinger, ensemble, action, trader):
+def format_signal(name, signal, confidence):
+    """Format a signal line with confidence percentage."""
+    if signal == "BUY":
+        return f"{name:18s} BUY  ({confidence:.0%})"
+    return f"{name:18s} HOLD"
+
+
+def print_dashboard(price, signal, consensus, details, action, trader):
     """Print a simple terminal dashboard."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     trades = trader.get_last_trades(3)
@@ -40,9 +45,11 @@ def print_dashboard(price, swing, bollinger, ensemble, action, trader):
     print(f"  Circuit Breaker: {trader.circuit_breaker.status(trader.balance)}")
     print("-" * 60)
     print(f"  Signals:")
-    print(f"    Swing Low:     {swing}")
-    print(f"    Bollinger:     {bollinger}")
-    print(f"    Ensemble:      {ensemble}")
+    print(f"    {format_signal('Swing (30%)', details['swing']['signal'], details['swing']['confidence'])}")
+    print(f"    {format_signal('Mean Revert (25%)', details['mean_reversion']['signal'], details['mean_reversion']['confidence'])}")
+    print(f"    {format_signal('Momentum (25%)', details['momentum']['signal'], details['momentum']['confidence'])}")
+    print(f"    {format_signal('Trend (20%)', details['trend']['signal'], details['trend']['confidence'])}")
+    print(f"  Ensemble:        {signal}  (consensus: {consensus:.0%})")
     print(f"  Action:          {action}")
     print("-" * 60)
 
@@ -71,14 +78,12 @@ def run_once():
     df = fetch_ohlcv(symbol="BTC/USD", timeframe="1h", limit=100)
     price = get_current_price(symbol="BTC/USD")
 
-    swing = detect_swing_low(df)
-    bollinger = bollinger_signal(df)
-    ensemble = ensemble_signal(df)
+    signal, consensus, details = ensemble_signal(df)
 
     trader = get_trader()
-    action = trader.execute(ensemble, price)
+    action = trader.execute(signal, price)
 
-    print_dashboard(price, swing, bollinger, ensemble, action, trader)
+    print_dashboard(price, signal, consensus, details, action, trader)
 
 
 def main():
