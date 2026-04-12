@@ -52,6 +52,11 @@ def print_dashboard(price, signal, consensus, details, action, trader):
     print(f"    {format_signal('Momentum (25%)', details['momentum']['signal'], details['momentum']['confidence'])}")
     print(f"    {format_signal('Trend (20%)', details['trend']['signal'], details['trend']['confidence'])}")
     print(f"  Ensemble:        {signal}  (consensus: {consensus:.0%})")
+    sent = details.get("sentiment", {})
+    sent_score = sent.get("score", 0.0)
+    sent_confirms = "YES" if sent.get("confirms", True) else "VETO"
+    sent_articles = sent.get("articles", 0)
+    print(f"  Sentiment:       {sent_score:+.2f} ({sent_articles} articles) — {sent_confirms}")
     print(f"  Action:          {action}")
     print("-" * 60)
 

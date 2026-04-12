@@ -25,6 +25,7 @@ Starting capital: $100. Instrument: BTC/USD. Timeframe: 1h candles.
 │   ├── bollinger.py    Bollinger Band mean reversion (25%)
 │   ├── momentum.py     RSI + Rate of Change momentum (25%)
 │   ├── trend.py        Moving average crossover trend following (20%)
+│   ├── sentiment.py    CryptoCompare news sentiment filter
 │   └── ensemble.py     Weighted confidence voting (60% threshold)
 ├── execution/
 │   ├── paper.py        Paper trading engine with CSV logging
@@ -84,6 +85,10 @@ Four strategies vote independently with confidence scores. The ensemble aggregat
 | **Mean Reversion** | 25% | Bollinger Band — buy when price touches lower band (2 std, 20 SMA) |
 | **Momentum** | 25% | RSI + Rate of Change — strong momentum or oversold reversal |
 | **Trend Following** | 20% | Moving average crossover — fast (10) crosses above slow (50) |
+
+### Sentiment Filter (CryptoCompare)
+
+Sentiment is confirmatory, not predictive. The bot fetches recent crypto news from CryptoCompare and scores headlines using keyword analysis. If the ensemble says BUY but sentiment is strongly negative (score < -0.3), the trade is vetoed. Requires `CRYPTOCOMPARE_API_KEY` in `.env` (optional — skipped if not set).
 
 ## Trading Rules
 
