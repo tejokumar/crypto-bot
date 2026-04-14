@@ -142,7 +142,7 @@ class LiveTrader:
 
         self.balance = self._fetch_balance()
         self._log_trade("BUY", symbol, signal, filled_price, filled_amount, stop_loss, 0)
-        self.notifier.notify_trade_opened("BUY", filled_amount, filled_price, stop_loss, self.regime)
+        self.notifier.notify_trade_opened("BUY", filled_amount, filled_price, stop_loss, self.regime, symbol=symbol)
         return f"LIVE BOUGHT {filled_amount:.8f} {symbol} @ ${filled_price:.2f} (stop: ${stop_loss:.2f})"
 
     def _close_position(self, symbol, price, reason="MANUAL", df=None, consensus=0.0):
@@ -158,7 +158,7 @@ class LiveTrader:
         self.balance = self._fetch_balance()
 
         self._log_trade("SELL", symbol, reason, filled_price, size_asset, 0, pnl)
-        self.notifier.notify_trade_closed(reason, filled_price, pnl, self.balance)
+        self.notifier.notify_trade_closed(reason, filled_price, pnl, self.balance, symbol=symbol)
 
         if df is not None:
             self.rl_sizer.update(pnl_pct, df, consensus, self.balance, self.peak_balance)
