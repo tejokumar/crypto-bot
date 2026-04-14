@@ -135,7 +135,7 @@ class PaperTrader:
         self.trailing_stops[symbol] = TrailingStop(price)
 
         self._log_trade("BUY", symbol, signal, price, size_asset, stop_loss, 0)
-        self.notifier.notify_trade_opened("BUY", size_asset, price, stop_loss, self.regime)
+        self.notifier.notify_trade_opened("BUY", size_asset, price, stop_loss, self.regime, symbol=symbol)
         return f"BOUGHT {size_asset:.8f} {symbol} @ ${price:.2f} (stop: ${stop_loss:.2f})"
 
     def _close_position(self, symbol, price, reason="MANUAL", df=None, consensus=0.0):
@@ -147,7 +147,7 @@ class PaperTrader:
         self.balance += pnl
 
         self._log_trade("SELL", symbol, reason, price, size_asset, 0, pnl)
-        self.notifier.notify_trade_closed(reason, price, pnl, self.balance)
+        self.notifier.notify_trade_closed(reason, price, pnl, self.balance, symbol=symbol)
 
         if df is not None:
             self.rl_sizer.update(pnl_pct, df, consensus, self.balance, self.peak_balance)
